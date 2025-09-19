@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>奇門遁甲排盤</title>
+    <link rel="stylesheet" href="/static/css/common.css">
+    <link rel="stylesheet" href="/static/css/qimen.css">
+</head>
+<body>
+    <div class="main-container">
+        <header class="page-header">
+            <h1>奇門遁甲排盤</h1>
+            <p>陽盤與陰盤排盤工具</p>
+        </header>
+
+        <main class="content-panel">
+            <form id="qimen-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="date-input">選擇日期:</label>
+                        <input type="date" id="date-input" name="date" value="2025-09-18" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <button type="submit" class="submit-button">排盤</button>
+                </div>
+            </form>
+
+            <div id="result-container" class="result-container" style="display: none;">
+                <div class="result-header">
+                    <h2>能量解讀</h2>
+                </div>
+                <div class="result-body">
+                    <p><strong>陽曆日期:</strong> <span id="result-original-query"></span></p>
+                    <p><strong>農曆日期:</strong> <span id="result-lunar-date"></span></p>
+                    <hr>
+                    <div class="result-section">
+                        <h3>天干地支</h3>
+                        <p><strong>年柱:</strong> <span id="result-year-gz"></span></p>
+                        <p><strong>月柱:</strong> <span id="result-month-gz"></span></p>
+                        <p><strong>日柱:</strong> <span id="result-day-gz"></span></p>
+                    </div>
+                </div>
+                <div class="result-footer">
+                    <button id="back-button" class="back-button">返回</button>
+                </div>
+            </div>
+            <div id="error-container" class="error-container" style="display: none;">
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2024 奇門遁甲排盤工具. 保留所有權利。</p>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('qimen-form');
+            const resultContainer = document.getElementById('result-container');
+            const errorContainer = document.getElementById('error-container');
+            const mainFormContainer = document.querySelector('.content-panel');
+            const backButton = document.getElementById('back-button');
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                const dateInput = document.getElementById('date-input').value;
+                if (!dateInput) {
+                    showError('請選擇一個有效的日期。');
+                    return;
+                }
+
+                const [year, month, day] = dateInput.split('-');
+
+                fetch(`/api/qimen/calculate?year=${year}&month=${month}&day=${day}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            displayResults(data);
+                        } else {
+                            showError(data.error || '發生未知錯誤。');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('API 呼叫失敗:', error);
+                        showError('無法連接至伺服器，請稍後再試。');
+                    });
+            });
+
+            function displayResults(data) {
+                try {
+                    document.getElementById('result-original-query').textContent = data.original_query;
+                    document.getElementById('result-lunar-date').textContent = data.lunar_date;
+                    document.getElementById('result-year-gz').textContent = data.year_gz;
+                    document.getElementById('result-month-gz').textContent = data.month_gz;
+                    document.getElementById('result-day-gz').textContent = data.day_gz;
+
+                    form.style.display = 'none';
+                    resultContainer.style.display = 'block';
+                    errorContainer.style.display = 'none';
+                } catch (e) {
+                    showError('顯示結果時發生錯誤: ' + e.message);
+                    console.error("Display results error:", e);
+                }
+            }
+
+
+
+            function showError(message) {
+                errorContainer.textContent = message;
+                errorContainer.style.display = 'block';
+            }
+
+            backButton.addEventListener('click', () => {
+                 mainFormContainer.style.display = 'block';
+                 form.style.display = 'block';
+                 resultContainer.style.display = 'none';
+                 errorContainer.style.display = 'none';
+            });
+        });
+    </script>
+</body>
+</html>

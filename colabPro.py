@@ -387,8 +387,8 @@ class ServerManager:
             install_requirements(core_requirements, "核心伺服器", force_pip=True)
 
             # --- 階段 2: 啟動後端服務 ---
-            self._log_manager.log("INFO", "步驟 2/3: 正在啟動後端協調器...")
-            launch_command = [sys.executable, "src/core/orchestrator.py"]
+            self._log_manager.log("INFO", "步驟 2/3: 正在啟動 FastAPI 應用程式伺服器...")
+            launch_command = [sys.executable, "src/api/api_server.py"]
             process_env = os.environ.copy()
             src_path_str = str((project_path / "src").resolve())
             process_env['PYTHONPATH'] = f"{src_path_str}{os.pathsep}{process_env.get('PYTHONPATH', '')}".strip(os.pathsep)
@@ -399,22 +399,22 @@ class ServerManager:
             # 核心依賴 (features_core.txt) 的安裝與驗證已移至 orchestrator.py 中處理。
             self._log_manager.log("INFO", "步驟 3/3: [V5.5] 大型依賴將在需要時由使用者手動安裝。")
 
-            port_pattern = re.compile(r"PROXY_URL: http://127.0.0.1:(\d+)")
-            uvicorn_ready_pattern = re.compile(r"Uvicorn running on")
+            # 整合埠號解析與伺服器就緒信號
+            server_ready_pattern = re.compile(r"Uvicorn running on http://[\d\.]+:(\d+)")
             server_ready = False
 
             for line in iter(self.server_process.stdout.readline, ''):
                 if self._stop_event.is_set(): break
                 line = line.strip()
                 self._log_manager.log("DEBUG", line)
-                if not self.port and (match := port_pattern.search(line)):
+
+                if not server_ready and (match := server_ready_pattern.search(line)):
+                    # 從 Uvicorn 的啟動訊息中同時確認就緒並解析埠號
                     self.port = int(match.group(1))
-                    self._log_manager.log("INFO", f"✅ 從日誌中成功解析出 API 埠號: {self.port}")
-                if not server_ready and uvicorn_ready_pattern.search(line):
                     server_ready = True
                     self._stats['status'] = "✅ 伺服器運行中"
+                    self._log_manager.log("INFO", f"✅ 從日誌中成功解析出 API 埠號: {self.port}")
                     self._log_manager.log("SUCCESS", f"✅ 伺服器已就緒！收到 Uvicorn 握手信號！ (總耗時: {time.monotonic() - self._stats.get('start_time_monotonic', 0):.2f} 秒)")
-                if self.port and server_ready:
                     self.server_ready_event.set()
 
             return_code = self.server_process.wait()
